@@ -5216,32 +5216,7 @@ class Window(QtWidgets.QMainWindow):
         self.log.setMaximumHeight(120)
         self.log.hide()
         main.addWidget(self.log)
-        for index in range(self.tabs.count()):
-            widget = self.tabs.widget(index)
-            title = self.tabs.tabText(index)
-            scroll = QtWidgets.QScrollArea()
-            scroll.setWidgetResizable(True)
-            scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-            scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-            scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-            # Constrain the tab content to a readable width and center it, so
-            # wide windows do not stretch form fields across the whole screen.
-            # Workspace tabs (library, editor) get a wider limit.
-            wide = bool(widget.property('wideContent'))
-            widget.setMaximumWidth(1760 if wide else 1080)
-            container = QtWidgets.QWidget()
-            container_layout = QtWidgets.QHBoxLayout(container)
-            container_layout.setContentsMargins(0, 0, 0, 0)
-            container_layout.addStretch(1)
-            container_layout.addWidget(widget)
-            container_layout.addStretch(1)
-            scroll.setWidget(container)
-            media_mode = widget.property('mediaMode')
-            if media_mode is not None:
-                scroll.setProperty('mediaMode', media_mode)
-            self.tabs.removeTab(index)
-            self.tabs.insertTab(index, scroll, title)
-            scroll.setProperty('tabVisibilityKey', title)
+        self.wrap_tab_contents()
         all_tab_keys = {str(self.tabs.widget(index).property('tabVisibilityKey')) for index in range(self.tabs.count())}
         if not self.ui_settings.value('tabVisibilityConfigured', False, type=bool):
             # Start with a small, useful set rather than an empty window. Advanced tools
@@ -5487,6 +5462,38 @@ class Window(QtWidgets.QMainWindow):
         self.shortcuts_action.setText(self.translated('Tangentbordsgenvägar…'))
         self.error_log_action.setText(self.translated('Öppna fellogg'))
         self.refresh_tab_visibility_menu()
+
+    def wrap_tab_contents(self):
+        self.tab_wrappers = {}
+        for index in range(self.tabs.count()):
+            widget = self.tabs.widget(index)
+            title = self.tabs.tabText(index)
+            # Remove before reparenting: adding the page to a layout otherwise
+            # removes it from QTabWidget automatically and shifts every index.
+            self.tabs.removeTab(index)
+            scroll = QtWidgets.QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+            scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+            scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+            # Constrain the tab content to a readable width and center it, so
+            # wide windows do not stretch form fields across the whole screen.
+            # Workspace tabs (library, editor) get a wider limit.
+            wide = bool(widget.property('wideContent'))
+            widget.setMaximumWidth(1760 if wide else 1080)
+            container = QtWidgets.QWidget()
+            container_layout = QtWidgets.QHBoxLayout(container)
+            container_layout.setContentsMargins(0, 0, 0, 0)
+            container_layout.addStretch(1)
+            container_layout.addWidget(widget)
+            container_layout.addStretch(1)
+            scroll.setWidget(container)
+            media_mode = widget.property('mediaMode')
+            if media_mode is not None:
+                scroll.setProperty('mediaMode', media_mode)
+            self.tabs.insertTab(index, scroll, title)
+            scroll.setProperty('tabVisibilityKey', title)
+            self.tab_wrappers[widget] = scroll
 
     def refresh_tab_visibility_menu(self):
         self.tab_visibility_menu.clear()
@@ -8564,7 +8571,7 @@ subprocess.Popen(sys.argv[2:], cwd=os.path.dirname(sys.argv[3]),
         else:
             self.library_source.setText(str(candidate.parent))
             self.library_pending_selection = candidate
-        self.tabs.setCurrentWidget(self.library_tab)
+        self.tabs.setCurrentWidget(self.tab_wrappers[self.library_tab])
         self.scan_image_library()
         if activate:
             self.show_from_system_tray()
@@ -8816,10 +8823,11 @@ subprocess.Popen(sys.argv[2:], cwd=os.path.dirname(sys.argv[3]),
             self.editor_source = path
             self.editor_history.clear()
             self.show_editor_image()
-            editor_index = self.tabs.indexOf(self.editor_tab)
+            editor_wrapper = self.tab_wrappers[self.editor_tab]
+            editor_index = self.tabs.indexOf(editor_wrapper)
             if editor_index >= 0 and not self.tabs.isTabVisible(editor_index):
-                self.set_user_tab_visible(str(self.editor_tab.property('tabVisibilityKey')), True)
-            self.tabs.setCurrentWidget(self.editor_tab)
+                self.set_user_tab_visible(str(editor_wrapper.property('tabVisibilityKey')), True)
+            self.tabs.setCurrentWidget(editor_wrapper)
             self.append_main_log(f'Öppnade bildbiblioteksfoto i redigeraren: {path}')
             LOGGER.info('Image library opened in editor: %s', path)
         except Exception as exc:
