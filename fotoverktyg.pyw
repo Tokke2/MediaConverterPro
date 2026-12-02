@@ -46,6 +46,7 @@ LICENSE_FILE = APP_DIR / 'LICENSE'
 UPDATEABLE_RELEASE_FILES = {
     '.gitignore', 'AGENTS.md', 'LICENSE', 'README.md', 'README_fotoverktyg.md', 'SUPPORT.md',
     'Starta_Fotoverktyg.ps1', 'Starta_Fotoverktyg.vbs', 'Uppdatera_Release.ps1',
+    'Uppdatera_MediaForge.ps1', 'Uppdatera_MediaForge.vbs',
     'fotoverktyg.pyw', 'fotoverktyg_icon.ico', 'fotoverktyg_icon.png', 'fotoverktyg_icon.svg', 'mediaforge_logo.svg', 'mediaforge_logo_print.svg',
     'start_mediaforge.sh', 'update_release.sh',
 }
